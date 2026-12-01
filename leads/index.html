@@ -85,7 +85,7 @@ a.zap{display:inline-flex;gap:6px;align-items:center;justify-content:center;text
         </div>
         <div class="row" style="margin-top:8px">
           <label class="f">Piso atual precisa sair ou ser nivelado?<select id="n_piso"><option value="">Não informado</option><option value="Não">Não</option><option value="Sim">Sim (obra maior)</option><option value="Não sei">Não sei</option></select></label>
-          <label class="f">Quando pretende fazer<select id="n_prazo"><option value="">Não informado</option><option>Em até 30 dias</option><option>De 1 a 3 meses</option><option>Só pesquisando</option></select></label>
+          <label class="f">Quando pretende fazer<select id="n_prazo"><option value="">Não informado</option><option>Em até 60 dias</option><option>Mais de 60 dias</option><option>Em até 30 dias</option><option>De 1 a 3 meses</option><option>Só pesquisando</option></select></label>
         </div>
         <div style="margin-top:12px;display:flex;gap:8px"><button class="btn" type="submit">Salvar lead</button><button class="btn ghost" type="button" id="fecha1">Fechar</button></div>
         <div id="m1" class="msg" role="status"></div>
@@ -102,10 +102,10 @@ a.zap{display:inline-flex;gap:6px;align-items:center;justify-content:center;text
   <p class="hint" id="catdesc"></p>
   <details class="how"><summary>Como o lead é classificado</summary>
     <ul>
-      <li>Pontos pelo prazo: até 30 dias +3, de 1 a 3 meses +1. "Só pesquisando" vai direto para pouco interessante.</li>
+      <li>Pontos pelo prazo: até 60 dias +3, mais de 60 dias +1. "Só pesquisando" vai direto para pouco interessante.</li>
       <li>Pontos pelo piso atual: não precisa remover +2, não sabe 0, precisa remover ou nivelar −1 (obra maior).</li>
       <li>Pontos pela metragem: mais de 60 m² +2, 30 a 60 m² +1, 18 a 30 m² 0.</li>
-      <li>6 pontos ou mais: potencial. Quem quer fazer em até 30 dias e não precisa remover o piso também é potencial, em qualquer metragem. 1 ponto ou menos: pouco interessante. No meio: para qualificar.</li>
+      <li>6 pontos ou mais: potencial. Quem quer fazer em até 60 dias e não precisa remover o piso também é potencial, em qualquer metragem. 1 ponto ou menos: pouco interessante. No meio: para qualificar.</li>
       <li>Você pode mover qualquer lead de categoria no próprio cartão.</li>
     </ul>
   </details>
@@ -127,8 +127,8 @@ const digits=s=>String(s||'').replace(/\D/g,'');
 function classify(l){
   if(['potencial','qualificar','pouco'].includes(l.cat))return{cat:l.cat,reasons:[['Movido por você','man']]};
   let s=0;const r=[];
-  if(l.prazo==='Em até 30 dias'){s+=3;r.push(['Quer em até 30 dias','pos'])}
-  else if(l.prazo==='De 1 a 3 meses'){s+=1;r.push(['Quer em 1 a 3 meses','neu'])}
+  if(l.prazo==='Em até 60 dias'||l.prazo==='Em até 30 dias'){s+=3;r.push(['Quer em até '+(l.prazo.includes('60')?'60':'30')+' dias','pos'])}
+  else if(l.prazo==='Mais de 60 dias'||l.prazo==='De 1 a 3 meses'){s+=1;r.push(['Quer em '+(l.prazo.includes('60')?'mais de 60 dias':'1 a 3 meses'),'neu'])}
   else if(l.prazo==='Só pesquisando'){r.push(['Só pesquisando','neg'])}
   if(l.piso==='Não'){s+=2;r.push(['Piso sem remoção','pos'])}
   else if(l.piso==='Sim'){s-=1;r.push(['Precisa remover ou nivelar','neg'])}
@@ -137,7 +137,7 @@ function classify(l){
   else if(l.metragem==='30 a 60 m²'){s+=1;r.push(['30 a 60 m²','pos'])}
   else if(l.metragem==='18 a 30 m²'){r.push(['18 a 30 m²','neu'])}
   if(!r.length)r.push(['Sem respostas do formulário','neu']);
-  let cat=(s>=6||(l.prazo==='Em até 30 dias'&&l.piso==='Não'))?'potencial':'qualificar';
+  let cat=(s>=6||((l.prazo==='Em até 60 dias'||l.prazo==='Em até 30 dias')&&l.piso==='Não'))?'potencial':'qualificar';
   if(l.prazo==='Só pesquisando'||s<=1&&r[0][0]!=='Sem respostas do formulário')cat='pouco';
   return{cat,reasons:r};
 }
@@ -204,7 +204,7 @@ function mapRow(head,row){
   const l={nome:g(iNome),zap:g(iz).replace(/^p:/,''),cidade:g(ic),
     metragem:/mais/.test(met)?'Mais de 60 m²':/30 a 60/.test(met)?'30 a 60 m²':/18/.test(met)?'18 a 30 m²':'',
     piso:/nao sei/.test(piso)?'Não sei':/^sim|maior/.test(piso)?'Sim':/^nao/.test(piso)?'Não':'',
-    prazo:/pesquis/.test(pz)?'Só pesquisando':/(1 a 3|meses)/.test(pz)?'De 1 a 3 meses':/30/.test(pz)?'Em até 30 dias':'',
+    prazo:/pesquis/.test(pz)?'Só pesquisando':/mais de 60/i.test(pz)?'Mais de 60 dias':/60/.test(pz)?'Em até 60 dias':/(1 a 3|meses)/.test(pz)?'De 1 a 3 meses':/30/.test(pz)?'Em até 30 dias':'',
     criado:(()=>{const d=new Date(g(it));return isNaN(d)?new Date().toISOString():d.toISOString()})(),status:'Novo',nota:'',cat:null,origem:'meta'};
   return l;
 }
