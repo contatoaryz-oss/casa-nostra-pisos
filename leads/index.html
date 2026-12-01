@@ -165,7 +165,7 @@ function render(){
   list.replaceChildren(h('div',{class:'grid'},arr.map(card)));
 }
 function card(l){
-  const save=(patch)=>call('update',{id:l.id,patch}).then(x=>{if(!x.ok)throw x;Object.assign(l,patch);render()}).catch(()=>toast('Não salvou. Tente de novo.','err'));
+  const save=(patch)=>call('update',{id:l.id,patch}).then(x=>{if(!x.ok)throw x;delete patch.valor;Object.assign(l,patch);render();if(x.meta==='ok')toast('Salvo e enviado para a Meta.','ok');else if(x.meta)toast('Salvo, mas não foi para a Meta ('+x.meta+').','err')}).catch(()=>toast('Não salvou. Tente de novo.','err'));
   const sel=(opts,val,onch,label)=>{const s=h('select',{'aria-label':label,disabled:!canWrite||null,onchange:e=>onch(e.target.value)},opts.map(([v,t])=>h('option',{value:v},t)));s.value=val;return s};
   const z=digits(l.zap);const wa=z?'https://wa.me/'+(z.length<=11?'55'+z:z):null;
   let del;
@@ -178,7 +178,7 @@ function card(l){
     h('div',{class:'chips'},l._c.reasons.map(([t,k])=>h('span',{class:'chip '+k},t))),
     wa?h('a',{class:'zap',href:wa,target:'_blank',rel:'noopener'},'Chamar no WhatsApp · '+l.zap):h('div',{class:'meta'},'Sem WhatsApp'),
     h('div',{class:'row'},
-      h('label',{class:'f'},'Status',sel(STATUS.map(s=>[s,s]),l.status||'Novo',v=>save({status:v}),'Status')),
+      h('label',{class:'f'},'Status',sel(STATUS.map(s=>[s,s]),l.status||'Novo',v=>{if(v==='Fechado'){const r=prompt('Valor da obra fechada (R$), para mandar à Meta:','');if(r===null){render();return}const n=Number(String(r).replace(/[^0-9,\.]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));save({status:v,valor:isFinite(n)&&n>0?n:''})}else save({status:v})},'Status')),
       h('label',{class:'f'},'Categoria',sel([['','Automática'],['potencial','Potencial'],['qualificar','Para qualificar'],['pouco','Pouco interessante']],l.cat||'',v=>save({cat:v||null}),'Categoria'))),
     nota,
     canWrite?h('div',{class:'foot'},del):null);
