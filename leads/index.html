@@ -85,7 +85,7 @@ a.zap{display:inline-flex;gap:6px;align-items:center;justify-content:center;text
         </div>
         <div class="row" style="margin-top:8px">
           <label class="f">Piso atual precisa sair ou ser nivelado?<select id="n_piso"><option value="">Não informado</option><option value="Não">Não</option><option value="Sim">Sim (obra maior)</option><option value="Não sei">Não sei</option></select></label>
-          <label class="f">Quando pretende fazer<select id="n_prazo"><option value="">Não informado</option><option>Em até 60 dias</option><option>Mais de 60 dias</option><option>Em até 30 dias</option><option>De 1 a 3 meses</option><option>Só pesquisando</option></select></label>
+          <label class="f">Quando pretende fazer<select id="n_prazo"><option value="">Não informado</option><option>Em até 30 dias</option><option>Em até 60 dias</option><option>Mais de 60 dias</option><option>De 1 a 3 meses</option><option>Só pesquisando</option></select></label>
         </div>
         <div style="margin-top:12px;display:flex;gap:8px"><button class="btn" type="submit">Salvar lead</button><button class="btn ghost" type="button" id="fecha1">Fechar</button></div>
         <div id="m1" class="msg" role="status"></div>
@@ -102,10 +102,10 @@ a.zap{display:inline-flex;gap:6px;align-items:center;justify-content:center;text
   <p class="hint" id="catdesc"></p>
   <details class="how"><summary>Como o lead é classificado</summary>
     <ul>
-      <li>Pontos pelo prazo: até 60 dias +3, mais de 60 dias +1. "Só pesquisando" vai direto para pouco interessante.</li>
+      <li>Pontos pelo prazo: até 30 ou até 60 dias +3, mais de 60 dias +1. "Só pesquisando" vai direto para pouco interessante.</li>
       <li>Pontos pelo piso atual: não precisa remover +2, não sabe 0, precisa remover ou nivelar −1 (obra maior).</li>
       <li>Pontos pela metragem: mais de 60 m² +2, 30 a 60 m² +1, 18 a 30 m² 0.</li>
-      <li>6 pontos ou mais: potencial. Quem quer fazer em até 60 dias e não precisa remover o piso também é potencial, em qualquer metragem. 1 ponto ou menos: pouco interessante. No meio: para qualificar.</li>
+      <li>6 pontos ou mais: potencial. Quem quer fazer em até 30 ou 60 dias e não precisa remover o piso também é potencial, em qualquer metragem. 1 ponto ou menos: pouco interessante. No meio: para qualificar.</li>
       <li>Você pode mover qualquer lead de categoria no próprio cartão.</li>
     </ul>
   </details>
