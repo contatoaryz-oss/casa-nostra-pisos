@@ -296,9 +296,11 @@ function funilRender(x){
   if(c.encerrou)nota+=(nota?' ':'')+c.encerrou+' marcaram "Só pesquisando".';
   box.innerHTML=g+(nota?'<p class="fnote">'+nota+'</p>':'');
 }
-async function funilLoad(){try{const x=await call('funil',{dias:fDias,camp:fCamp});if(x.ok)funilRender(x)}catch(e){}}
-$('#fper').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fDias=Number(b.dataset.d);$('#fper').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));funilLoad()});
-$('#fcamp').addEventListener('change',e=>{fCamp=e.target.value;funilLoad()});
+let fOk=false;
+async function funilLoad(){let x=null;try{x=await call('funil',{dias:fDias,camp:fCamp})}catch(e){}
+  if(x&&x.ok){fOk=true;funilRender(x)}else if(!fOk)$('#fbody').innerHTML='<div class="empty" style="margin-top:0"><b>O funil não carregou agora</b>Vou tentar de novo em 30 segundos.</div>'}
+$('#fper').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fDias=Number(b.dataset.d);fOk=false;$('#fbody').innerHTML='<p class="hint" style="margin:0">Carregando…</p>';$('#fper').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));funilLoad()});
+$('#fcamp').addEventListener('change',e=>{fCamp=e.target.value;fOk=false;funilLoad()});
 let timer=null;
 function mostra(ok){$('#gate').hidden=ok;$('#main').hidden=!ok;$('#sair').hidden=!ok}
 async function load(){
@@ -311,8 +313,8 @@ async function load(){
 function start(){
   if(ENDPOINT.includes('__')){mostra(true);$('#list').replaceChildren(h('div',{class:'empty'},h('b',{},'Planilha ainda não conectada'),'Falta colocar o endereço do script do Google nesta página.'));return}
   if(!KEY){mostra(false);return}
-  mostra(true);load();funilLoad();
-  clearInterval(timer);timer=setInterval(()=>{if(document.visibilityState==='visible'){load();funilLoad()}},30000);
+  mostra(true);load().then(funilLoad);
+  clearInterval(timer);timer=setInterval(()=>{if(document.visibilityState==='visible')load().then(funilLoad)},30000);
 }
 $('#gate').onsubmit=e=>{e.preventDefault();KEY=$('#senha').value;try{localStorage.setItem('cn_key',KEY)}catch(x){}$('#gm').textContent='';start()};
 $('#sair').onclick=()=>{try{localStorage.removeItem('cn_key')}catch(e){}KEY='';loaded=false;leads=[];clearInterval(timer);mostra(false)};
