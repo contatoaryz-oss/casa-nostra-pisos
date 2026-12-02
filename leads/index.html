@@ -391,8 +391,9 @@ $('#views').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if
 const brl=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
 const brl2=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const num=v=>{const n=Number(String(v==null?'':v).replace(/[^0-9,\.]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));return isFinite(n)?n:0};
-let fin=[],finOk=false,adsVis={};
-async function finLoad(){try{const x=await call('fin_list');if(x.ok){fin=x.lanc.map(l=>Object.assign(l,{valor:num(l.valor)}));finOk=true;if(vista==='fin')finRender();if(vista==='ads')adsRender()}}catch(e){}}
+let fin=[],finOk=false,adsVis={},metaSt=null;
+const metaTxt=()=>metaSt&&metaSt.ok&&metaSt.em?'Puxado do Meta às '+new Date(metaSt.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):metaSt&&metaSt.error&&metaSt.error!=='sem_token'?'Meta não respondeu agora':null;
+async function finLoad(){try{const x=await call('fin_list');if(x.ok){fin=x.lanc.map(l=>Object.assign(l,{valor:num(l.valor)}));finOk=true;metaSt=x.meta||null;if(vista==='fin')finRender();if(vista==='ads')adsRender()}}catch(e){}}
 // Anúncios
 function adsRender(){
   const desde=Date.now()-fDias*864e5,dIso=new Date(desde).toISOString().slice(0,10);
@@ -403,7 +404,7 @@ function adsRender(){
   const pot=L.filter(l=>l._c.cat==='potencial').length;
   const per={1:'nas últimas 24 h',7:'nos últimos 7 dias',30:'nos últimos 30 dias'}[fDias];
   $('#adsKp').replaceChildren(
-    h('div',{},h('small',{},'Investido'),h('b',{},brl(inv)),h('span',{},inv?'Lançado no Financeiro':'Lance o gasto no Financeiro')),
+    h('div',{},h('small',{},'Investido'),h('b',{},brl(inv)),h('span',{},metaTxt()||(inv?'Lançado no Financeiro':'Lance o gasto no Financeiro'))),
     h('div',{},h('small',{},'Cadastros'),h('b',{},String(L.length)),h('span',{},per)),
     h('div',{},h('small',{},'Custo por cadastro'),h('b',{},L.length&&inv?brl(inv/L.length):'—'),h('span',{},pot+' potenciais')),
     h('div',{},h('small',{},'Visitas marcadas'),h('b',{},String(L.filter(vis).length)),h('span',{},'Inclui as que fecharam')),
