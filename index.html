@@ -117,7 +117,7 @@ function waLink(){const t='Olá, Ariel! Aqui é '+V.n+(V.c?', de '+V.c:'')+'. Ac
 function ck(n){const m=document.cookie.match('(?:^|; )'+n+'=([^;]*)');return m?decodeURIComponent(m[1]):''}
 function fbc(){const c=ck('_fbc');if(c)return c;const f=new URLSearchParams(location.search).get('fbclid');return f?'fb.1.'+Date.now()+'.'+f:''}
 function enviar(){if(ENDPOINT.includes('__')||!V.z)return;const q=new URLSearchParams(location.search);
-  const lead={nome:V.n,zap:V.z,cidade:V.c,metragem:V.m||'',piso:V.p||'',prazo:V.q||'',origem:'form'+(q.get('utm_campaign')?':'+q.get('utm_campaign'):''),fbc:fbc(),fbp:ck('_fbp'),ua:navigator.userAgent};
+  const lead={nome:V.n,zap:V.z,cidade:V.c,metragem:V.m||'',piso:V.p||'',prazo:V.q||'',origem:'form'+(q.get('utm_campaign')?':'+q.get('utm_campaign'):''),fbc:fbc(),fbp:ck('_fbp'),ua:navigator.userAgent,anuncio:q.get('utm_content')||''};
   try{fetch(ENDPOINT,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'form',lead}),keepalive:true}).catch(()=>{})}catch(e){}}
 let i=0,alt=false,stopFlag=false;
 // Funil: cada visita ganha um id e avisa a planilha em que etapa chegou (uma vez por etapa).

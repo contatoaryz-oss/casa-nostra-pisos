@@ -79,6 +79,7 @@ a.zap{display:inline-flex;gap:6px;align-items:center;justify-content:center;text
 .fnote{margin:10px 0 0;font-size:.9rem}
 .fnote b{color:var(--bad)}
 @media (max-width:520px){.fpct span{font-size:.9rem}.fg .lab .lg{display:none}.fg .lab .ct{display:inline}.fviz{height:120px}}
+.src{font-size:.82rem;color:var(--muted);margin-top:-4px}.src b{color:var(--fg);font-weight:600}
 [hidden]{display:none!important}
 .gate{max-width:24rem;margin:48px auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:10px}
 .gate h2{font:600 1.4rem var(--display);margin:0;text-transform:uppercase}
@@ -200,6 +201,11 @@ function render(){
   }
   list.replaceChildren(h('div',{class:'grid'},arr.map(card)));
 }
+// De onde veio o lead: anúncio (quando o link tem utm_content), campanha, importação ou cadastro manual.
+function origem(l){const o=String(l.origem||''),camp=o.startsWith('form:')?o.slice(5):'';
+  if(l.anuncio)return h('div',{class:'src'},'Anúncio: ',h('b',{},l.anuncio),camp?' · '+camp:'');
+  if(camp)return h('div',{class:'src'},'Campanha: ',h('b',{},camp));
+  return h('div',{class:'src'},o==='manual'?'Cadastrado à mão':o==='meta'?'Importado do Meta':'Formulário (sem anúncio identificado)')}
 function card(l){
   const save=(patch)=>call('update',{id:l.id,patch}).then(x=>{if(!x.ok)throw x;delete patch.valor;Object.assign(l,patch);render();if(x.meta==='ok')toast('Salvo e enviado para a Meta.','ok');else if(x.meta)toast('Salvo, mas não foi para a Meta ('+x.meta+').','err')}).catch(()=>toast('Não salvou. Tente de novo.','err'));
   const sel=(opts,val,onch,label)=>{const s=h('select',{'aria-label':label,disabled:!canWrite||null,onchange:e=>onch(e.target.value)},opts.map(([v,t])=>h('option',{value:v},t)));s.value=val;return s};
@@ -212,6 +218,7 @@ function card(l){
   return h('article',{class:'card'+((l.status==='Fechado'||l.status==='Perdido')?' done':'')},
     h('div',{class:'hd'},h('div',{},h('h3',{},l.nome||'Sem nome'),h('div',{class:'meta'},[l.cidade,l.metragem].filter(Boolean).join(' · ')||'Sem cidade ou metragem')),h('time',{},ago(l.criado))),
     h('div',{class:'chips'},l._c.reasons.map(([t,k])=>h('span',{class:'chip '+k},t))),
+    origem(l),
     wa?h('a',{class:'zap',href:wa,target:'_blank',rel:'noopener'},'Chamar no WhatsApp · '+l.zap):h('div',{class:'meta'},'Sem WhatsApp'),
     h('div',{class:'row'},
       h('label',{class:'f'},'Status',sel(STATUS.map(s=>[s,s]),l.status||'Novo',v=>{if(v==='Fechado'){const r=prompt('Valor da obra fechada (R$), para mandar à Meta:','');if(r===null){render();return}const n=Number(String(r).replace(/[^0-9,\.]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));save({status:v,valor:isFinite(n)&&n>0?n:''})}else save({status:v})},'Status')),
