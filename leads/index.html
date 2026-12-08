@@ -484,7 +484,7 @@ function finDiaRender(){
     h('div',{},h('small',{},hd+' entrou'),h('b',{class:'vin'},brl(ent)),h('span',{},nIn+(nIn===1?' recebimento':' recebimentos'))),
     h('div',{},h('small',{},hd+' saiu'),h('b',{},brl(sai)),h('span',{},nOut+(nOut===1?' pagamento':' pagamentos'))));
   const sit=f=>f.status==='ok'?(f.tipo==='in'?'recebido':'pago'):(f.tipo==='in'?'a receber':'a pagar');
-  const lst=D.length?h('div',{class:'lst',style:'margin-top:10px'},D.map(f=>h('div',{class:'li'},h('div',{},f.desc,h('small',{},f.cat+' · '+sit(f))),h('div',{class:'act'},h('b',{class:f.tipo==='in'?'vin':'vout'},(f.tipo==='in'?'+ ':'− ')+brl(f.valor)))))):h('div',{class:'li'},'Nada registrado nesse dia.');
+  const lst=D.length?h('div',{class:'lst',style:'margin-top:10px'},D.map(f=>h('div',{class:'li'},h('div',{},f.desc,h('small',{},f.cat+' · '+sit(f))),h('div',{class:'act'},h('b',{class:f.tipo==='in'?'vin':'vout'},(f.tipo==='in'?'+ ':'− ')+brl2(f.valor)))))):h('div',{class:'li'},'Nada registrado nesse dia.');
   el.replaceChildren(kp,lst);
 }
 function fTipoSet(t){fTipo=t;$('#fTipo').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===t)));
