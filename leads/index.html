@@ -153,6 +153,10 @@ table.t .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums
  </div>
  <div id="vFin" hidden>
   <div class="sh" style="margin-top:4px"><div class="mn"><button type="button" id="mPrev" aria-label="Mês anterior">‹</button><b id="mLbl"></b><button type="button" id="mNext" aria-label="Próximo mês">›</button></div><button class="btn" type="button" id="finNovo">+ Lançamento</button></div>
+  <div class="panel" id="finDiaBox" style="margin-top:10px;padding:14px 16px">
+   <div class="sh" style="margin-top:0;margin-bottom:8px"><h2 style="margin:0">Resumo do dia</h2><input type="date" id="finDia" style="font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg)"></div>
+   <div id="finDiaResumo"></div>
+  </div>
   <section class="panel" id="finForm" hidden>
    <h2>Novo lançamento</h2>
    <div class="tp" id="fTipo"><button type="button" class="in" data-t="in">Entrada</button><button type="button" class="out" data-t="out" aria-pressed="true">Saída</button></div>
@@ -425,7 +429,7 @@ function adsRender(){
 // Financeiro
 const FCAT={in:['Obra','Venda balcão','Outros'],out:['Material','Equipe de instalação','Anúncios','Comissão','Custos fixos','Impostos','Outros']};
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-let finMes=new Date().toISOString().slice(0,7),fTipo='out',finFiltro='todos';
+let finMes=new Date().toISOString().slice(0,7),fTipo='out',finFiltro='todos',finDia='';
 const hoje=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
 const mesAdd=(m,k)=>{const[y,mm]=m.split('-').map(Number);const d=new Date(y,mm-1+k,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const dBR=d=>d&&d.length>=10?d.slice(8,10)+'/'+d.slice(5,7):d||'';
@@ -465,6 +469,23 @@ function finRender(){
     h('tbody',{},lista.map(f=>h('tr',{},h('td',{},dBR(f.data)),h('td',{},h('b',{},f.desc),f.ref?h('div',{class:'src',style:'margin:2px 0 0'},'Anúncio: '+f.ref):null),h('td',{},f.cat),
       h('td',{},f.status==='ok'?h('span',{class:'pill ok'},f.tipo==='in'?'Recebido':'Pago'):h('span',{class:'pill'+(venc(f)?' wa':'')},f.tipo==='in'?(venc(f)?'Atrasado':'A receber'):'A pagar')),
       h('td',{class:'r'},h('b',{class:f.tipo==='in'?'vin':'vout'},(f.tipo==='in'?'+ ':'− ')+brl2(f.valor))),h('td',{class:'r'},canWrite?del(f):null)))))):h('div',{class:'empty'},h('b',{},'Nenhum lançamento em '+MESES[+mm-1].toLowerCase()),'Use "+ Lançamento" para registrar entradas e saídas. Obra marcada como Fechado com valor entra sozinha como "a receber".'));
+  finDiaRender();
+}
+function finDiaRender(){
+  const el=$('#finDiaResumo');if(!el)return;
+  if(!finDia){finDia=hoje();}if($('#finDia')&&!$('#finDia').value)$('#finDia').value=finDia;
+  if(!finOk){el.replaceChildren(h('div',{class:'li'},'Carregando…'));return}
+  const D=fin.filter(f=>String(f.data).slice(0,10)===finDia).sort((a,b)=>String(b.criado||'').localeCompare(String(a.criado||'')));
+  const sum=a=>a.reduce((t,f)=>t+f.valor,0);
+  const ent=sum(D.filter(f=>f.tipo==='in'&&f.status==='ok')),sai=sum(D.filter(f=>f.tipo==='out'&&f.status==='ok'));
+  const nIn=D.filter(f=>f.tipo==='in'&&f.status==='ok').length,nOut=D.filter(f=>f.tipo==='out'&&f.status==='ok').length;
+  const hd=finDia===hoje()?'Hoje':'No dia '+dBR(finDia);
+  const kp=h('div',{class:'kp'},
+    h('div',{},h('small',{},hd+' entrou'),h('b',{class:'vin'},brl(ent)),h('span',{},nIn+(nIn===1?' recebimento':' recebimentos'))),
+    h('div',{},h('small',{},hd+' saiu'),h('b',{},brl(sai)),h('span',{},nOut+(nOut===1?' pagamento':' pagamentos'))));
+  const sit=f=>f.status==='ok'?(f.tipo==='in'?'recebido':'pago'):(f.tipo==='in'?'a receber':'a pagar');
+  const lst=D.length?h('div',{class:'lst',style:'margin-top:10px'},D.map(f=>h('div',{class:'li'},h('div',{},f.desc,h('small',{},f.cat+' · '+sit(f))),h('div',{class:'act'},h('b',{class:f.tipo==='in'?'vin':'vout'},(f.tipo==='in'?'+ ':'− ')+brl(f.valor)))))):h('div',{class:'li'},'Nada registrado nesse dia.');
+  el.replaceChildren(kp,lst);
 }
 function fTipoSet(t){fTipo=t;$('#fTipo').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===t)));
   $('#fCat').replaceChildren(...FCAT[t].map(c=>h('option',{},c)));$('#fSt').replaceChildren(h('option',{value:'ok'},t==='in'?'Recebido':'Pago'),h('option',{value:'aberto'},t==='in'?'A receber':'A pagar'));
@@ -481,6 +502,7 @@ $('#fSalva').onclick=async()=>{const m=$('#fMsg'),v=num($('#fVal').value),d=$('#
   catch(e){m.textContent='Não salvou. Tente de novo.';m.className='msg err'}
   $('#fSalva').disabled=false};
 $('#mPrev').onclick=()=>{finMes=mesAdd(finMes,-1);finRender()};$('#mNext').onclick=()=>{finMes=mesAdd(finMes,1);finRender()};
+finDia=hoje();$('#finDia').value=finDia;$('#finDia').onchange=e=>{finDia=e.target.value||hoje();finDiaRender()};
 let timer=null;
 function mostra(ok){$('#gate').hidden=ok;$('#main').hidden=!ok;$('#sair').hidden=!ok;$('#views').hidden=!ok}
 async function load(){
