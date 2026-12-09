@@ -226,15 +226,20 @@ table.t .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums
 <script>
 const $=s=>document.querySelector(s);
 const h=(t,a={},...c)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}c.flat().forEach(x=>e.append(x&&x.nodeType?x:document.createTextNode(x==null?'':x)));return e};
-const STATUS=['Novo','Chamado','Proposta enviada','Visita marcada','Fechado','Perdido'];
+const STATUS=['Novo','Chamado','Follow-up','Proposta enviada','Visita marcada','Fechado','Perdido'];
 const CATS=[
  {k:'potencial',n:'Potenciais',c:'var(--ok)',d:'Querem fazer logo e a obra é simples. Chame primeiro.'},
  {k:'qualificar',n:'Para qualificar',c:'var(--warn)',d:'Falta confirmar prazo, piso atual ou tamanho antes de gastar tempo com proposta.'},
  {k:'pouco',n:'Pouco interessantes',c:'var(--low)',d:'Só pesquisando, obra maior ou área pequena. Responda quando sobrar tempo.'}];
+const STAGES=[
+ {k:'novos',n:'Novos',c:'var(--accent)',d:'Leads que caíram do formulário e ainda não foram chamados. Chame e toque em "Já chamei" para tirar daqui.'},
+ {k:'atend',n:'Em atendimento',c:'var(--warn)',d:'Quem você já chamou. Marque follow-up, visita à loja ou proposta enviada conforme o papo anda.'},
+ {k:'fim',n:'Finalizados',c:'var(--low)',d:'Fechados e perdidos. Ficam aqui pro histórico e pros números.'}];
+const stageOf=l=>{const s=l.status||'Novo';if(s==='Fechado'||s==='Perdido')return'fim';if(s==='Novo')return'novos';return'atend';};
 const ENDPOINT='https://script.google.com/macros/s/AKfycbzurJHIPH2Cips6z3lnHJuYs5a3MA6zBAySKirPSH6Y2Ub5bUPjWY0t71orGjQFkQ0Viw/exec';
 let KEY='';try{KEY=localStorage.getItem('cn_key')||''}catch(e){}
 async function call(action,body){const r=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action,key:KEY},body||{}))});return r.json()}
-let db=true,leads=[],tab='potencial',canWrite=true,loaded=false,pending=false;
+let db=true,leads=[],tab='novos',catFiltro='',canWrite=true,loaded=false,pending=false;
 const digits=s=>String(s||'').replace(/\D/g,'');
 function classify(l){
   if(['potencial','qualificar','pouco'].includes(l.cat))return{cat:l.cat,reasons:[['Movido por você','man']]};
@@ -262,19 +267,33 @@ function ago(iso){
 }
 function render(){
   pending=false;if(loaded&&vista==='ads')adsRender();
-  const grouped={potencial:[],qualificar:[],pouco:[]};
-  leads.forEach(l=>{l._c=classify(l);grouped[l._c.cat].push(l)});
-  const closed=l=>l.status==='Fechado'||l.status==='Perdido';
-  Object.values(grouped).forEach(a=>a.sort((x,y)=>(closed(x)-closed(y))||String(y.criado).localeCompare(String(x.criado))));
-  $('#tabs').replaceChildren(...CATS.map(c=>h('button',{class:'tab',type:'button',role:'tab','aria-selected':String(tab===c.k),onclick:()=>{tab=c.k;render()}},h('i',{style:'background:'+c.c}),c.n,h('span',{class:'n'},String(grouped[c.k].length)))));
-  const cur=CATS.find(c=>c.k===tab);$('#catdesc').textContent=cur.d;
-  const arr=grouped[tab];
+  leads.forEach(l=>{l._c=classify(l)});
+  const grouped={novos:[],atend:[],fim:[]};
+  leads.forEach(l=>grouped[stageOf(l)].push(l));
+  const rec=(x,y)=>String(y.criado).localeCompare(String(x.criado));
+  const catRank={potencial:0,qualificar:1,pouco:2};
+  const prio={'Follow-up':0,'Chamado':1,'Proposta enviada':2,'Visita marcada':3};
+  grouped.novos.sort((x,y)=>((catRank[x._c.cat]??9)-(catRank[y._c.cat]??9))||rec(x,y));
+  grouped.atend.sort((x,y)=>((prio[x.status]??9)-(prio[y.status]??9))||rec(x,y));
+  grouped.fim.sort((x,y)=>((x.status==='Fechado'?0:1)-(y.status==='Fechado'?0:1))||rec(x,y));
+  if(!STAGES.find(s=>s.k===tab))tab='novos';
+  $('#tabs').replaceChildren(...STAGES.map(c=>h('button',{class:'tab',type:'button',role:'tab','aria-selected':String(tab===c.k),onclick:()=>{tab=c.k;render()}},h('i',{style:'background:'+c.c}),c.n,h('span',{class:'n'},String(grouped[c.k].length)))));
+  const cur=STAGES.find(c=>c.k===tab);$('#catdesc').textContent=cur.d;
+  const stageArr=grouped[tab];
   const list=$('#list');
   if(!loaded){list.replaceChildren(h('div',{class:'empty'},'Carregando leads...'));return}
-  if(!arr.length){
-    list.replaceChildren(h('div',{class:'empty'},h('b',{},leads.length?'Nenhum lead aqui':'Nenhum lead ainda'),leads.length?'Os outros leads estão nas outras abas.':'Use "Novo lead" para adicionar um ou importe o CSV do formulário da Meta.'));return;
+  let filterRow=null,arr=stageArr;
+  if(tab!=='fim'){
+    filterRow=h('div',{class:'seg',style:'width:max-content;max-width:100%;margin-bottom:12px;flex-wrap:wrap'},
+      [{k:'',n:'Todos'}].concat(CATS).map(c=>{const n=c.k?stageArr.filter(l=>l._c.cat===c.k).length:stageArr.length;
+        return h('button',{type:'button','aria-pressed':String(catFiltro===c.k),onclick:()=>{catFiltro=c.k;render()}},c.n+' '+n)}));
+    if(catFiltro)arr=stageArr.filter(l=>l._c.cat===catFiltro);
   }
-  list.replaceChildren(h('div',{class:'grid'},arr.map(card)));
+  if(!arr.length){
+    const msg=tab==='novos'?(leads.length?'Nenhum lead novo aqui — todos já estão em atendimento ou finalizados.':'Nenhum lead ainda. Use "+ Novo lead" ou importe o CSV do formulário da Meta.'):tab==='atend'?'Ninguém em atendimento. Toque em "Já chamei" num lead novo para ele vir pra cá.':'Nada finalizado ainda.';
+    list.replaceChildren(...(filterRow?[filterRow]:[]),h('div',{class:'empty'},h('b',{},'Lista vazia'),msg));return;
+  }
+  list.replaceChildren(...(filterRow?[filterRow]:[]),h('div',{class:'grid'},arr.map(card)));
 }
 // De onde veio o lead: anúncio (quando o link tem utm_content), campanha, importação ou cadastro manual.
 function origem(l){const o=String(l.origem||''),camp=o.startsWith('form:')?o.slice(5):'';
@@ -285,6 +304,15 @@ function card(l){
   const save=(patch)=>call('update',{id:l.id,patch}).then(x=>{if(!x.ok)throw x;if(!(patch.valor>0))delete patch.valor;Object.assign(l,patch);render();if(patch.status==='Fechado'&&patch.valor>0)finLoad();if(x.meta==='ok')toast('Salvo e enviado para a Meta.','ok');else if(x.meta)toast('Salvo, mas não foi para a Meta ('+x.meta+').','err')}).catch(()=>toast('Não salvou. Tente de novo.','err'));
   const sel=(opts,val,onch,label)=>{const s=h('select',{'aria-label':label,disabled:!canWrite||null,onchange:e=>onch(e.target.value)},opts.map(([v,t])=>h('option',{value:v},t)));s.value=val;return s};
   const z=digits(l.zap);const wa=z?'https://wa.me/'+(z.length<=11?'55'+z:z):null;
+  const act=(txt,cls,fn)=>h('button',{class:'btn'+(cls?' '+cls:''),type:'button',style:'padding:7px 11px;font-size:.85rem',disabled:!canWrite||null,onclick:fn},txt);
+  const fecharObra=()=>{const r=prompt('Valor da obra fechada (R$). Vai para a Meta e entra no Financeiro como a receber:','');if(r===null)return;const n=Number(String(r).replace(/[^0-9,\.]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));save({status:'Fechado',valor:isFinite(n)&&n>0?n:''})};
+  const qaWrap=(...b)=>h('div',{style:'display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px'},b.filter(Boolean));
+  const st=stageOf(l);let quick=null;
+  if(canWrite){
+    if(st==='novos')quick=qaWrap(act('✓ Já chamei','',()=>save({status:'Chamado'})),act('Perdido','ghost',()=>save({status:'Perdido'})));
+    else if(st==='atend')quick=qaWrap(act('Follow-up','ghost',()=>save({status:'Follow-up'})),act('Visita à loja','ghost',()=>save({status:'Visita marcada'})),act('Proposta enviada','ghost',()=>save({status:'Proposta enviada'})),act('✓ Fechar','',fecharObra),act('Perdido','ghost',()=>save({status:'Perdido'})));
+    else quick=qaWrap(act('Reabrir','ghost',()=>save({status:'Chamado'})));
+  }
   let del;
   del=h('button',{class:'link danger',type:'button',onclick:()=>{
     if(del.dataset.s){call('delete',{id:l.id}).then(x=>{if(!x.ok)throw x;leads=leads.filter(y=>y.id!==l.id);render()}).catch(()=>toast('Não excluiu.','err'));return}
@@ -295,6 +323,7 @@ function card(l){
     h('div',{class:'chips'},l._c.reasons.map(([t,k])=>h('span',{class:'chip '+k},t))),
     origem(l),
     wa?h('a',{class:'zap',href:wa,target:'_blank',rel:'noopener'},'Chamar no WhatsApp · '+l.zap):h('div',{class:'meta'},'Sem WhatsApp'),
+    quick,
     h('div',{class:'row'},
       h('label',{class:'f'},'Status',sel(STATUS.map(s=>[s,s]),l.status||'Novo',v=>{if(v==='Fechado'){const r=prompt('Valor da obra fechada (R$). Vai para a Meta e entra no Financeiro como a receber:','');if(r===null){render();return}const n=Number(String(r).replace(/[^0-9,\.]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));save({status:v,valor:isFinite(n)&&n>0?n:''})}else save({status:v})},'Status')),
       h('label',{class:'f'},'Categoria',sel([['','Automática'],['potencial','Potencial'],['qualificar','Para qualificar'],['pouco','Pouco interessante']],l.cat||'',v=>save({cat:v||null}),'Categoria'))),
